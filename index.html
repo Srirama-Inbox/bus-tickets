@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en-IN" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Bus Ticket Finder — Compare real fares across booking sites</title>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--ink:#1b2430;--muted:#5b6675;--line:#dde3ec;--accent:#d63b3b;--accent-ink:#fff;--good:#0e700e;--goodbg:#e8f6e8;--chip:#eef2f7}
+@media (prefers-color-scheme: dark){:root{--bg:#11151b;--card:#1a2029;--ink:#e6edf3;--muted:#9aa7b6;--line:#2c3541;--accent:#ff6b6b;--accent-ink:#11151b;--good:#6ccb5f;--goodbg:#173017;--chip:#232c38}}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+header{background:var(--accent);color:var(--accent-ink);padding:18px 24px}
+header h1{margin:0;font-size:1.4rem}header p{margin:4px 0 0;opacity:.92}
+main{max-width:1000px;margin-inline:auto;padding:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-block-end:16px}
+.card h2{margin:0 0 10px;font-size:1.1rem}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.grid{grid-template-columns:1fr 1fr}}
+label{display:block;font-weight:600;font-size:.85rem;margin-block-end:4px}
+input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+button,.btn{display:inline-block;padding:9px 16px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+.btn.secondary,button.secondary{background:transparent;color:var(--accent)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-block-start:12px}
+.muted{color:var(--muted);font-size:.88rem}
+.sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.site{border:1px solid var(--line);border-radius:8px;padding:12px}
+.site strong{display:block}
+.site .btn{margin-block-start:8px;font-size:.9rem;padding:7px 12px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:7px;border-block-end:1px solid var(--line);text-align:start;vertical-align:middle}
+th{background:var(--chip)}
+td input{padding:6px 8px}
+tr.best td{background:var(--goodbg)}
+.tag{display:inline-block;font-size:.72rem;padding:1px 8px;border-radius:10px;background:var(--good);color:#fff;font-weight:700}
+.result{border:2px solid var(--good);background:var(--goodbg);border-radius:10px;padding:14px;margin-block-start:12px}
+.result .price{font-size:1.6rem;font-weight:700;color:var(--good)}
+.hidden{display:none}
+ol{padding-inline-start:20px;margin:6px 0}
+.trip{background:var(--chip);border-radius:6px;padding:8px 12px;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>🚌 Bus Ticket Finder</h1>
+  <p>Pick your route and date. Open each booking site with live fares, note the cheapest bus, and book on that site.</p>
+</header>
+<main>
+  <div class="card">
+    <h2>1. Your trip</h2>
+    <div class="grid">
+      <div><label for="from">From</label><input id="from" list="cities" placeholder="e.g. Hyderabad"></div>
+      <div><label for="to">To</label><input id="to" list="cities" placeholder="e.g. Visakhapatnam"></div>
+      <div><label for="date">Travel date</label><input id="date" type="date"></div>
+      <div><label for="pax">Passengers</label><select id="pax"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+    </div>
+    <datalist id="cities"></datalist>
+    <div class="row"><button id="goBtn" type="button">Show live fares</button><span id="msg" class="muted" role="status"></span></div>
+  </div>
+
+  <div id="step2" class="card hidden">
+    <h2>2. Check live fares on each site</h2>
+    <p class="trip" id="tripLine"></p>
+    <p class="muted">Each button opens the real booking site in a new tab. On redBus, your route and date are filled in for you. On the other sites, type the same trip into their search box. Then sort by <strong>Price</strong>.</p>
+    <div class="sites" id="sites"></div>
+  </div>
+
+  <div id="step3" class="card hidden">
+    <h2>3. Compare and pick the cheapest</h2>
+    <p class="muted">Enter the cheapest bus you found on each site. Leave a row blank if you skipped that site.</p>
+    <div style="overflow-x:auto"><table><thead><tr><th>Site</th><th>Bus operator</th><th>Departure</th><th>Seats left</th><th>Fare per seat (₹)</th></tr></thead><tbody id="cmp"></tbody></table></div>
+    <div class="row"><button id="cmpBtn" type="button">Find cheapest</button><button id="resetBtn" type="button" class="secondary">Clear fares</button></div>
+    <div id="result" class="hidden"></div>
+  </div>
+
+  <div class="card">
+    <h2>Safe booking</h2>
+    <ol>
+      <li>Always book and pay on the official site. This page never takes payment.</li>
+      <li>Never share bank details, card numbers, UPI PINs or OTPs with anyone, including this page.</li>
+      <li>The fare can change slightly when you choose a seat or add taxes. Check the final amount before you pay.</li>
+    </ol>
+    <p class="muted">This page saves nothing and sends nothing. It only opens the booking sites in your browser.</p>
+  </div>
+</main>
+<script>
+"use strict";
+var CITIES = ["Hyderabad","Visakhapatnam","Vijayawada","Bengaluru","Chennai","Tirupati","Guntur","Rajahmundry","Kakinada","Warangal","Nellore","Kurnool","Anantapur","Kadapa","Ongole","Eluru","Srikakulam","Vizianagaram","Karimnagar","Khammam","Nizamabad","Mumbai","Pune","Goa","Shirdi","Coimbatore","Madurai","Mysuru","Mangaluru","Kochi","Delhi","Jaipur"];
+var SITES = [
+  {name:"redBus", note:"Route and date filled in for you", url:function(t){ return "https://www.redbus.in/bus-tickets/" + slug(t.from) + "-to-" + slug(t.to) + "?fromCityName=" + encodeURIComponent(t.from) + "&toCityName=" + encodeURIComponent(t.to) + "&onward=" + rbDate(t.date) + "&doj=" + rbDate(t.date); }},
+  {name:"AbhiBus", note:"Enter your trip in their search box", url:function(){ return "https://www.abhibus.com/"; }},
+  {name:"ixigo Bus", note:"Enter your trip in their search box", url:function(){ return "https://www.ixigo.com/buses"; }},
+  {name:"MakeMyTrip Bus", note:"Enter your trip in their search box", url:function(){ return "https://www.makemytrip.com/bus-tickets/"; }},
+  {name:"Paytm Bus", note:"Enter your trip in their search box", url:function(){ return "https://tickets.paytm.com/bus/"; }},
+  {name:"APSRTC (official)", note:"Andhra Pradesh state buses", url:function(){ return "https://www.apsrtconline.in/"; }},
+  {name:"TGSRTC (official)", note:"Telangana state buses", url:function(){ return "https://www.tgsrtcbus.in/"; }}
+];
+var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function slug(s){ return String(s).trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
+function rbDate(iso){ var p = iso.split("-"); return p[2] + "-" + MON[+p[1]-1] + "-" + p[0]; }
+function niceDate(iso){ var p = iso.split("-"); return new Date(+p[0], +p[1]-1, +p[2]).toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric"}); }
+function cheapest(rows, pax){
+  var best = null;
+  rows.forEach(function(r){
+    var f = parseFloat(r.fare); if (!(f > 0)) return;
+    var seats = parseInt(r.seats, 10); if (!isNaN(seats) && seats < pax) return;
+    if (!best || f < best.fare) best = {site:r.site, op:r.op, dep:r.dep, seats:r.seats, fare:f};
+  });
+  return best;
+}
+if (typeof module !== "undefined") module.exports = {SITES:SITES, cheapest:cheapest, rbDate:rbDate, slug:slug};
+
+if (typeof document !== "undefined"){
+  var $ = function(id){ return document.getElementById(id); };
+  var trip = null;
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
+  CITIES.forEach(function(c){ var o = document.createElement("option"); o.value = c; $("cities").appendChild(o); });
+  var d = new Date(); var iso = function(x){ return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0"); };
+  $("date").min = iso(d); d.setDate(d.getDate()+1); $("date").value = iso(d);
+
+  $("goBtn").addEventListener("click", function(){
+    var from = $("from").value.trim(), to = $("to").value.trim(), date = $("date").value, pax = parseInt($("pax").value,10);
+    if (!from || !to){ $("msg").textContent = "Enter both From and To."; return; }
+    if (slug(from) === slug(to)){ $("msg").textContent = "From and To must be different."; return; }
+    if (!date){ $("msg").textContent = "Choose a travel date."; return; }
+    $("msg").textContent = "";
+    trip = {from:from, to:to, date:date, pax:pax};
+    $("tripLine").textContent = from + " → " + to + " · " + niceDate(date) + " · " + pax + " passenger" + (pax > 1 ? "s" : "");
+    $("sites").innerHTML = SITES.map(function(s){
+      return "<div class='site'><strong>" + esc(s.name) + "</strong><span class='muted'>" + esc(s.note) + "</span><br><a class='btn' target='_blank' rel='noopener noreferrer' href='" + esc(s.url(trip)) + "'>Open " + esc(s.name) + " ↗</a></div>";
+    }).join("");
+    $("cmp").innerHTML = SITES.map(function(s, i){
+      return "<tr id='r" + i + "'><td>" + esc(s.name) + "</td><td><input data-k='op' aria-label='Operator on " + esc(s.name) + "' placeholder='e.g. FlixBus'></td><td><input data-k='dep' aria-label='Departure on " + esc(s.name) + "' placeholder='e.g. 19:00'></td><td><input data-k='seats' type='number' min='0' aria-label='Seats on " + esc(s.name) + "'></td><td><input data-k='fare' type='number' min='0' aria-label='Fare on " + esc(s.name) + "' placeholder='e.g. 419'></td></tr>";
+    }).join("");
+    $("result").classList.add("hidden");
+    $("step2").classList.remove("hidden"); $("step3").classList.remove("hidden");
+    $("step2").scrollIntoView({behavior:"smooth"});
+  });
+
+  function readRows(){
+    return SITES.map(function(s, i){
+      var r = {site:s.name, idx:i};
+      $("r"+i).querySelectorAll("input").forEach(function(inp){ r[inp.getAttribute("data-k")] = inp.value.trim(); });
+      return r;
+    });
+  }
+  $("cmpBtn").addEventListener("click", function(){
+    var rows = readRows(); var best = cheapest(rows, trip.pax);
+    SITES.forEach(function(s, i){ $("r"+i).classList.toggle("best", !!best && best.site === s.name); });
+    var res = $("result"); res.classList.remove("hidden");
+    if (!best){ res.innerHTML = "<p>Enter at least one fare, with enough seats for " + trip.pax + " passenger(s), to compare.</p>"; return; }
+    var fares = rows.map(function(r){ return parseFloat(r.fare); }).filter(function(f){ return f > 0; });
+    var maxF = Math.max.apply(null, fares);
+    var site = SITES.filter(function(s){ return s.name === best.site; })[0];
+    res.innerHTML = "<span class='tag'>CHEAPEST</span><div class='price'>₹" + best.fare.toLocaleString("en-IN") + " <span class='muted'>per seat</span></div>" +
+      "<div><strong>" + esc(best.op || "Bus") + "</strong>" + (best.dep ? " · departs " + esc(best.dep) : "") + " on <strong>" + esc(best.site) + "</strong></div>" +
+      "<div>Total for " + trip.pax + ": <strong>₹" + (best.fare*trip.pax).toLocaleString("en-IN") + "</strong>" + (fares.length > 1 ? " · saves ₹" + ((maxF-best.fare)*trip.pax).toLocaleString("en-IN") + " compared with the costliest option you entered" : "") + "</div>" +
+      "<div class='row'><a class='btn' target='_blank' rel='noopener noreferrer' href='" + esc(site.url(trip)) + "'>Book on " + esc(best.site) + " ↗</a></div>" +
+      "<p class='muted'>On " + esc(best.site) + ": choose the bus and seat, add passenger details, then pay on their secure payment page.</p>";
+  });
+  $("resetBtn").addEventListener("click", function(){ $("cmp").querySelectorAll("input").forEach(function(i){ i.value = ""; }); $("result").classList.add("hidden"); SITES.forEach(function(s,i){ $("r"+i).classList.remove("best"); }); });
+}
+</script>
+</body>
+</html>
