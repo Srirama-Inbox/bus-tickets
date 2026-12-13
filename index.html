@@ -37,13 +37,17 @@ tr.best td{background:var(--goodbg)}
 .result .price{font-size:1.6rem;font-weight:700;color:var(--good)}
 .hidden{display:none}
 ol{padding-inline-start:20px;margin:6px 0}
+.was{text-decoration:line-through;color:var(--muted);font-size:.8rem;margin-inline-start:4px}
+.fare{font-weight:700;white-space:nowrap}
+.src{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:10px;background:var(--chip);font-weight:600}
+.note{background:var(--chip);border-radius:6px;padding:8px 12px;font-size:.85rem;margin-block-start:10px}
 .trip{background:var(--chip);border-radius:6px;padding:8px 12px;font-weight:600}
 </style>
 </head>
 <body>
 <header>
   <h1>🚌 Bus Ticket Finder</h1>
-  <p>Pick your route and date. Open each booking site with live fares, note the cheapest bus, and book on that site.</p>
+  <p>Pick your route and date. See real fares from redBus, AbhiBus and state transport in one list, cheapest first, then book on the official site.</p>
 </header>
 <main>
   <div class="card">
@@ -55,21 +59,26 @@ ol{padding-inline-start:20px;margin:6px 0}
       <div><label for="pax">Passengers</label><select id="pax"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
     </div>
     <datalist id="cities"></datalist>
-    <div class="row"><button id="goBtn" type="button">Show live fares</button><span id="msg" class="muted" role="status"></span></div>
+    <div class="row"><button id="goBtn" type="button">Show cheapest fares</button><span id="msg" class="muted" role="status"></span></div>
+  </div>
+
+  <div id="stepFares" class="card hidden">
+    <h2>2. Cheapest fares across all sites</h2>
+    <p class="trip" id="tripLine"></p>
+    <div id="faresBody"></div>
   </div>
 
   <div id="step2" class="card hidden">
-    <h2>2. Check live fares on each site</h2>
-    <p class="trip" id="tripLine"></p>
-    <p class="muted">Each button opens the real booking site in a new tab. On redBus, your route and date are filled in for you. On the other sites, type the same trip into their search box. Then sort by <strong>Price</strong>.</p>
+    <h2>3. Confirm the price on the booking site</h2>
+    <p class="muted">Fares change during the day. Open a site to see its price right now. redBus and AbhiBus open with your route and date filled in, where we know the city.</p>
     <div class="sites" id="sites"></div>
   </div>
 
   <div id="step3" class="card hidden">
-    <h2>3. Compare and pick the cheapest</h2>
-    <p class="muted">Enter the cheapest bus you found on each site. Leave a row blank if you skipped that site.</p>
+    <h2>4. Add a fare you found (optional)</h2>
+    <p class="muted">Found a cheaper bus on another site? Enter it here and it joins the cheapest-first list above.</p>
     <div style="overflow-x:auto"><table><thead><tr><th>Site</th><th>Bus operator</th><th>Departure</th><th>Seats left</th><th>Fare per seat (₹)</th></tr></thead><tbody id="cmp"></tbody></table></div>
-    <div class="row"><button id="cmpBtn" type="button">Find cheapest</button><button id="resetBtn" type="button" class="secondary">Clear fares</button></div>
+    <div class="row"><button id="cmpBtn" type="button">Add to the list</button><button id="resetBtn" type="button" class="secondary">Clear fares</button></div>
     <div id="result" class="hidden"></div>
   </div>
 
@@ -88,13 +97,62 @@ ol{padding-inline-start:20px;margin:6px 0}
 var CITIES = ["Hyderabad","Visakhapatnam","Vijayawada","Bengaluru","Chennai","Tirupati","Guntur","Rajahmundry","Kakinada","Warangal","Nellore","Kurnool","Anantapur","Kadapa","Ongole","Eluru","Srikakulam","Vizianagaram","Karimnagar","Khammam","Nizamabad","Mumbai","Pune","Goa","Shirdi","Coimbatore","Madurai","Mysuru","Mangaluru","Kochi","Delhi","Jaipur"];
 var SITES = [
   {name:"redBus", note:"Route and date filled in for you", url:function(t){ return "https://www.redbus.in/bus-tickets/" + slug(t.from) + "-to-" + slug(t.to) + "?fromCityName=" + encodeURIComponent(t.from) + "&toCityName=" + encodeURIComponent(t.to) + "&onward=" + rbDate(t.date) + "&doj=" + rbDate(t.date); }},
-  {name:"AbhiBus", note:"Enter your trip in their search box", url:function(){ return "https://www.abhibus.com/"; }},
+  {name:"AbhiBus", note:"Route and date filled in for known cities", url:abhiUrl},
   {name:"ixigo Bus", note:"Enter your trip in their search box", url:function(){ return "https://www.ixigo.com/buses"; }},
   {name:"MakeMyTrip Bus", note:"Enter your trip in their search box", url:function(){ return "https://www.makemytrip.com/bus-tickets/"; }},
   {name:"Paytm Bus", note:"Enter your trip in their search box", url:function(){ return "https://tickets.paytm.com/bus/"; }},
   {name:"APSRTC (official)", note:"Andhra Pradesh state buses", url:function(){ return "https://www.apsrtconline.in/"; }},
   {name:"TGSRTC (official)", note:"Telangana state buses", url:function(){ return "https://www.tgsrtcbus.in/"; }}
 ];
+
+/* ===== REAL FARES — collected from the official sites (sorted by the app, cheapest first).
+   To refresh: open the site, sort by price, and update the rows below. ===== */
+var SNAPSHOTS = [
+ {from:"Hyderabad", to:"Visakhapatnam", date:"2026-12-17", checked:"13 Dec 2026, about 5:00–5:15 PM IST", rows:[
+  {site:"redBus", op:"FlixBus", type:"AC Seater/Sleeper (2+1)", dep:"00:15 (next day)", arr:"12:40", rating:4.4, seats:43, fare:488, was:542},
+  {site:"redBus", op:"FlixBus", type:"AC Seater/Sleeper (2+1)", dep:"19:00", arr:"08:45", rating:4.2, seats:42, fare:505, was:561},
+  {site:"redBus", op:"FlixBus", type:"AC Seater/Sleeper (2+1)", dep:"19:45", arr:"07:25", rating:4.3, seats:43, fare:561},
+  {site:"redBus", op:"IntrCity SmartBus", type:"AC Seater/Sleeper (2+2)", dep:"22:00", arr:"09:40", rating:4.2, seats:41, fare:644},
+  {site:"redBus", op:"IntrCity SmartBus", type:"AC Seater/Sleeper (2+1)", dep:"21:20", arr:"09:20", rating:4.2, seats:41, fare:684},
+  {site:"redBus", op:"IntrCity SmartBus", type:"AC Seater/Sleeper (2+1)", dep:"23:20", arr:"11:00", rating:4.7, seats:41, fare:684},
+  {site:"redBus", op:"TGSRTC (4 buses)", type:"State transport", dep:"Various", arr:"", rating:null, seats:null, fare:1039, from:true},
+  {site:"AbhiBus", op:"FlixBus", type:"Bharat Benz AC Semi Sleeper/Sleeper", dep:"23:40", arr:"12:55", rating:3.9, seats:43, fare:437, was:541},
+  {site:"AbhiBus", op:"FlixBus", type:"AC Semi Sleeper/Sleeper (2+1)", dep:"19:40", arr:"09:00", rating:4.2, seats:42, fare:481, was:589},
+  {site:"AbhiBus", op:"FlixBus", type:"Bharat Benz AC Semi Sleeper/Sleeper", dep:"20:55", arr:"07:25", rating:4.0, seats:43, fare:510, was:560},
+  {site:"AbhiBus", op:"IntrCity SmartBus", type:"AC Seater/Sleeper (2+1)", dep:"23:05", arr:"08:25", rating:4.1, seats:41, fare:594, was:644},
+  {site:"AbhiBus", op:"TGSRTC (4 buses)", type:"State transport", dep:"Various", arr:"", rating:4.2, seats:120, fare:1039, from:true},
+  {site:"AbhiBus", op:"APSRTC (2 buses)", type:"State transport", dep:"Various", arr:"", rating:4.3, seats:74, fare:1041, from:true}
+ ]},
+ {from:"Hyderabad", to:"Visakhapatnam", date:"2026-12-14", checked:"13 Dec 2026, about 4:05–4:45 PM IST", rows:[
+  {site:"redBus", op:"FlixBus", type:"AC Seater/Sleeper (2+1)", dep:"00:15 (next day)", arr:"12:40", rating:4.4, seats:41, fare:419, was:466},
+  {site:"redBus", op:"FlixBus", type:"AC Seater/Sleeper (2+1)", dep:"19:00", arr:"08:45", rating:4.2, seats:24, fare:419},
+  {site:"redBus", op:"FlixBus", type:"AC Seater/Sleeper (2+1)", dep:"19:45", arr:"07:25", rating:4.3, seats:38, fare:466},
+  {site:"redBus", op:"IntrCity SmartBus", type:"AC Seater/Sleeper (2+2)", dep:"18:15", arr:"05:55", rating:4.3, seats:30, fare:573},
+  {site:"redBus", op:"TGSRTC (4 buses)", type:"State transport", dep:"Various", arr:"", rating:null, seats:null, fare:1039, from:true},
+  {site:"redBus", op:"APSRTC (2 buses)", type:"State transport", dep:"Various", arr:"", rating:null, seats:null, fare:1041, from:true},
+  {site:"AbhiBus", op:"FlixBus", type:"Bharat Benz AC Semi Sleeper/Sleeper", dep:"19:40", arr:"09:00", rating:4.2, seats:23, fare:372, was:465},
+  {site:"AbhiBus", op:"FlixBus", type:"AC Semi Sleeper/Sleeper", dep:"23:40", arr:"12:55", rating:3.9, seats:41, fare:372},
+  {site:"AbhiBus", op:"FlixBus", type:"AC Semi Sleeper/Sleeper", dep:"20:55", arr:"07:25", rating:4.0, seats:38, fare:418},
+  {site:"AbhiBus", op:"IntrCity SmartBus", type:"AC Seater/Sleeper (2+1)", dep:"19:30", arr:"04:50", rating:4.3, seats:30, fare:523, was:573},
+  {site:"AbhiBus", op:"APSRTC (2 buses)", type:"State transport", dep:"Various", arr:"", rating:null, seats:74, fare:1041, from:true},
+  {site:"AbhiBus", op:"TGSRTC", type:"State transport", dep:"Various", arr:"", rating:null, seats:85, fare:1272, from:true}
+ ]}
+];
+var ABHI_IDS = {"hyderabad":3, "visakhapatnam":58};
+function abhiUrl(t){
+  var a = ABHI_IDS[slug(t.from)], b = ABHI_IDS[slug(t.to)];
+  if (!a || !b) return "https://www.abhibus.com/";
+  var p = t.date.split("-");
+  return "https://www.abhibus.com/bus_search/" + encodeURIComponent(t.from) + "/" + a + "/" + encodeURIComponent(t.to) + "/" + b + "/" + p[2] + "-" + p[1] + "-" + p[0] + "/O";
+}
+function findSnapshot(t){
+  return SNAPSHOTS.filter(function(s){ return slug(s.from) === slug(t.from) && slug(s.to) === slug(t.to) && s.date === t.date; })[0] || null;
+}
+function sortRows(rows, pax){
+  return rows.filter(function(r){ return r.fare > 0; })
+    .map(function(r){ var c = {}; for (var k in r) c[k] = r[k]; c.enough = (r.seats == null) || r.seats >= pax; return c; })
+    .sort(function(a, b){ return (b.enough - a.enough) || (a.fare - b.fare); });
+}
 var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function slug(s){ return String(s).trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
 function rbDate(iso){ var p = iso.split("-"); return p[2] + "-" + MON[+p[1]-1] + "-" + p[0]; }
@@ -108,7 +166,7 @@ function cheapest(rows, pax){
   });
   return best;
 }
-if (typeof module !== "undefined") module.exports = {SITES:SITES, cheapest:cheapest, rbDate:rbDate, slug:slug};
+if (typeof module !== "undefined") module.exports = {SITES:SITES, cheapest:cheapest, rbDate:rbDate, slug:slug, abhiUrl:abhiUrl, findSnapshot:findSnapshot, sortRows:sortRows, SNAPSHOTS:SNAPSHOTS};
 
 if (typeof document !== "undefined"){
   var $ = function(id){ return document.getElementById(id); };
@@ -117,7 +175,48 @@ if (typeof document !== "undefined"){
   CITIES.forEach(function(c){ var o = document.createElement("option"); o.value = c; $("cities").appendChild(o); });
   var d = new Date(); var iso = function(x){ return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0"); };
   $("date").min = iso(d); d.setDate(d.getDate()+1); $("date").value = iso(d);
+  if (SNAPSHOTS.length){ $("from").value = SNAPSHOTS[0].from; $("to").value = SNAPSHOTS[0].to; if (SNAPSHOTS[0].date >= iso(new Date())) $("date").value = SNAPSHOTS[0].date; }
 
+
+  var manualRows = [];
+  function siteByName(n){ return SITES.filter(function(s){ return s.name === n; })[0]; }
+  function renderFares(){
+    var snap = findSnapshot(trip);
+    var rows = (snap ? snap.rows : []).concat(manualRows);
+    var list = sortRows(rows, trip.pax);
+    var out = "";
+    if (!list.length){
+      out = "<p>No fares saved for this route and date yet.</p><p class='muted'>Saved fares are ready for: " +
+        SNAPSHOTS.map(function(s){ return esc(s.from + " → " + s.to + ", " + niceDate(s.date)); }).join("; ") +
+        ". For other trips, open the sites in step 3, then add the cheapest fare in step 4.</p>";
+      $("faresBody").innerHTML = out; return;
+    }
+    var best = list[0];
+    var bestSite = siteByName(best.site);
+    var other = list.filter(function(r){ return r.site !== best.site && r.enough; })[0];
+    out += "<div class='result'><span class='tag'>CHEAPEST</span><div class='price'>₹" + best.fare.toLocaleString("en-IN") + " <span class='muted'>per seat</span></div>" +
+      "<div><strong>" + esc(best.op) + "</strong> · " + esc(best.type || "") + " · departs " + esc(best.dep) + (best.arr ? ", arrives " + esc(best.arr) : "") + " on <strong>" + esc(best.site) + "</strong></div>" +
+      "<div>Total for " + trip.pax + ": <strong>₹" + (best.fare * trip.pax).toLocaleString("en-IN") + "</strong>" +
+      (other ? " · ₹" + ((other.fare - best.fare) * trip.pax).toLocaleString("en-IN") + " less than the cheapest on " + esc(other.site) + " (₹" + other.fare.toLocaleString("en-IN") + ")" : "") + "</div>" +
+      (bestSite ? "<div class='row'><a class='btn' target='_blank' rel='noopener noreferrer' href='" + esc(bestSite.url(trip)) + "'>Book on " + esc(best.site) + " ↗</a></div>" : "") + "</div>";
+    out += "<div style='overflow-x:auto;margin-block-start:12px'><table><thead><tr><th>#</th><th>Fare per seat</th><th>Site</th><th>Bus</th><th>Departs → Arrives</th><th>Rating</th><th>Seats left</th><th></th></tr></thead><tbody>";
+    list.forEach(function(r, i){
+      var s = siteByName(r.site);
+      out += "<tr" + (i === 0 ? " class='best'" : "") + "><td>" + (i + 1) + "</td>" +
+        "<td class='fare'>" + (r.from ? "from " : "") + "₹" + r.fare.toLocaleString("en-IN") + (r.was ? "<span class='was'>₹" + r.was.toLocaleString("en-IN") + "</span>" : "") + "</td>" +
+        "<td><span class='src'>" + esc(r.site) + "</span></td>" +
+        "<td><strong>" + esc(r.op) + "</strong><br><span class='muted'>" + esc(r.type || "") + "</span></td>" +
+        "<td>" + esc(r.dep) + (r.arr ? " → " + esc(r.arr) : "") + "</td>" +
+        "<td>" + (r.rating ? "★ " + r.rating : "–") + "</td>" +
+        "<td>" + (r.seats == null ? "–" : r.seats + (r.enough ? "" : " (not enough)")) + "</td>" +
+        "<td>" + (s ? "<a target='_blank' rel='noopener noreferrer' href='" + esc(s.url(trip)) + "'>Book ↗</a>" : "") + "</td></tr>";
+    });
+    out += "</tbody></table></div>";
+    out += "<p class='note'>" + (snap ? "Real fares read from the official sites on <strong>" + esc(snap.checked) + "</strong>. " : "") +
+      "Prices are the lowest seat price shown by each site and change during the day. Always confirm the final amount on the booking site before you pay." +
+      (manualRows.length ? " Includes " + manualRows.length + " fare(s) you added." : "") + "</p>";
+    $("faresBody").innerHTML = out;
+  }
   $("goBtn").addEventListener("click", function(){
     var from = $("from").value.trim(), to = $("to").value.trim(), date = $("date").value, pax = parseInt($("pax").value,10);
     if (!from || !to){ $("msg").textContent = "Enter both From and To."; return; }
@@ -133,8 +232,10 @@ if (typeof document !== "undefined"){
       return "<tr id='r" + i + "'><td>" + esc(s.name) + "</td><td><input data-k='op' aria-label='Operator on " + esc(s.name) + "' placeholder='e.g. FlixBus'></td><td><input data-k='dep' aria-label='Departure on " + esc(s.name) + "' placeholder='e.g. 19:00'></td><td><input data-k='seats' type='number' min='0' aria-label='Seats on " + esc(s.name) + "'></td><td><input data-k='fare' type='number' min='0' aria-label='Fare on " + esc(s.name) + "' placeholder='e.g. 419'></td></tr>";
     }).join("");
     $("result").classList.add("hidden");
-    $("step2").classList.remove("hidden"); $("step3").classList.remove("hidden");
-    $("step2").scrollIntoView({behavior:"smooth"});
+    manualRows = [];
+    renderFares();
+    $("stepFares").classList.remove("hidden"); $("step2").classList.remove("hidden"); $("step3").classList.remove("hidden");
+    $("stepFares").scrollIntoView({behavior:"smooth"});
   });
 
   function readRows(){
@@ -145,20 +246,17 @@ if (typeof document !== "undefined"){
     });
   }
   $("cmpBtn").addEventListener("click", function(){
-    var rows = readRows(); var best = cheapest(rows, trip.pax);
-    SITES.forEach(function(s, i){ $("r"+i).classList.toggle("best", !!best && best.site === s.name); });
+    var rows = readRows();
+    manualRows = rows.filter(function(r){ return parseFloat(r.fare) > 0; }).map(function(r){
+      var seats = parseInt(r.seats, 10);
+      return {site:r.site, op:(r.op || "Bus") + " (added by you)", type:"", dep:r.dep || "–", arr:"", rating:null, seats:isNaN(seats) ? null : seats, fare:parseFloat(r.fare)};
+    });
     var res = $("result"); res.classList.remove("hidden");
-    if (!best){ res.innerHTML = "<p>Enter at least one fare, with enough seats for " + trip.pax + " passenger(s), to compare.</p>"; return; }
-    var fares = rows.map(function(r){ return parseFloat(r.fare); }).filter(function(f){ return f > 0; });
-    var maxF = Math.max.apply(null, fares);
-    var site = SITES.filter(function(s){ return s.name === best.site; })[0];
-    res.innerHTML = "<span class='tag'>CHEAPEST</span><div class='price'>₹" + best.fare.toLocaleString("en-IN") + " <span class='muted'>per seat</span></div>" +
-      "<div><strong>" + esc(best.op || "Bus") + "</strong>" + (best.dep ? " · departs " + esc(best.dep) : "") + " on <strong>" + esc(best.site) + "</strong></div>" +
-      "<div>Total for " + trip.pax + ": <strong>₹" + (best.fare*trip.pax).toLocaleString("en-IN") + "</strong>" + (fares.length > 1 ? " · saves ₹" + ((maxF-best.fare)*trip.pax).toLocaleString("en-IN") + " compared with the costliest option you entered" : "") + "</div>" +
-      "<div class='row'><a class='btn' target='_blank' rel='noopener noreferrer' href='" + esc(site.url(trip)) + "'>Book on " + esc(best.site) + " ↗</a></div>" +
-      "<p class='muted'>On " + esc(best.site) + ": choose the bus and seat, add passenger details, then pay on their secure payment page.</p>";
+    res.innerHTML = manualRows.length ? "<p>Added " + manualRows.length + " fare(s). See the updated cheapest-first list in step 2.</p>" : "<p>Enter at least one fare to add.</p>";
+    renderFares();
+    if (manualRows.length) $("stepFares").scrollIntoView({behavior:"smooth"});
   });
-  $("resetBtn").addEventListener("click", function(){ $("cmp").querySelectorAll("input").forEach(function(i){ i.value = ""; }); $("result").classList.add("hidden"); SITES.forEach(function(s,i){ $("r"+i).classList.remove("best"); }); });
+  $("resetBtn").addEventListener("click", function(){ $("cmp").querySelectorAll("input").forEach(function(i){ i.value = ""; }); $("result").classList.add("hidden"); manualRows = []; if (trip) renderFares(); });
 }
 </script>
 </body>
